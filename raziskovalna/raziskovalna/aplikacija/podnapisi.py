@@ -1,6 +1,5 @@
 from pathlib import Path
 from textwrap import wrap
-from prepoznava_govora import prepoznaj_govor
 
 
 def formatiraj_cas(sekunde):
@@ -73,11 +72,7 @@ def razdeli_besedilo(segmenti):
     return podnapisi
 
 
-def ustvari_podnapise(pot_videa, izhodna_pot):
-
-    segmenti = prepoznaj_govor(str(pot_videa))
-
-    podnapisi = razdeli_besedilo(segmenti)
+def zapisi_srt(podnapisi, izhodna_pot):
 
     with open(izhodna_pot, "w", encoding="utf-8") as datoteka:
 
@@ -89,6 +84,17 @@ def ustvari_podnapise(pot_videa, izhodna_pot):
             datoteka.write(f"{i}\n")
             datoteka.write(f"{zacetek} --> {konec}\n")
             datoteka.write(f'{segment["besedilo"]}\n\n')
+
+
+def ustvari_podnapise(pot_videa, izhodna_pot):
+
+    # Uvozimo sele tukaj, da se AI model ne nalozi po nepotrebnem
+    
+    segmenti = prepoznaj_govor(str(pot_videa))
+
+    podnapisi = razdeli_besedilo(segmenti)
+
+    zapisi_srt(podnapisi, izhodna_pot)
 
     print("Podnapisi so uspesno ustvarjeni!")
     print(izhodna_pot)

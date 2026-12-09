@@ -1,5 +1,6 @@
 Flask
 Flask-SQLAlchemy
 gunicorn
-moviepy>=2,<3
 faster-whisper
+# av 19 ne deluje s faster-whisper 1.2.1 (metadata_errors)
+av<19

@@ -3,31 +3,38 @@ import subprocess
 from pathlib import Path
 
 
+# Oblikovanje podnapisov - belo besedilo s senco
+STIL = (
+    "FontName=Arial,"
+    "FontSize=22,"
+    "PrimaryColour=&H00FFFFFF,"
+    "OutlineColour=&H40000000,"
+    "BackColour=&H80000000,"
+    "BorderStyle=1,"
+    "Outline=1.5,"
+    "Shadow=0.5,"
+    "Alignment=2,"
+    "MarginV=25"
+)
+
+
+def filter_podnapisov(ime_datoteke):
+
+    # Ime datoteke brez posebnih znakov; ffmpeg zazenemo v njeni mapi
+    return f"subtitles='{ime_datoteke}':force_style='{STIL}'"
+
+
 def dodaj_podnapise(pot_videa, pot_podnapisov, izhodna_pot):
 
     pot_videa = Path(pot_videa).resolve()
     pot_podnapisov = Path(pot_podnapisov).resolve()
     izhodna_pot = Path(izhodna_pot).resolve()
 
-    # Oblikovanje podnapisov - belo besedilo s senco
-    stil = (
-        "FontName=Arial,"
-        "FontSize=22,"
-        "PrimaryColour=&H00FFFFFF,"
-        "OutlineColour=&H40000000,"
-        "BackColour=&H80000000,"
-        "BorderStyle=1,"
-        "Outline=1.5,"
-        "Shadow=0.5,"
-        "Alignment=2,"
-        "MarginV=25"
-    )
-
     ukaz = [
         "ffmpeg", "-y",
         "-i", str(pot_videa),
         "-vf",
-        f"subtitles='{pot_podnapisov.name}':force_style='{stil}'",
+        filter_podnapisov(pot_podnapisov.name),
         "-c:v", "libx264",
         "-preset", os.environ.get("FFMPEG_PRESET", "fast"),
         "-crf", "18",

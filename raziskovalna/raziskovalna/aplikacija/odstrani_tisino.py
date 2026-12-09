@@ -4,6 +4,31 @@ from pathlib import Path
 from prepoznava_govora import prepoznaj_govor
 
 
+def izracunaj_intervale(segmenti, trajanje=None):
+
+    # Deli posnetka, ki jih obdrzimo (govor z 0,3 s roba)
+    intervali = []
+
+    for segment in segmenti:
+
+        zacetek = max(0, segment["zacetek"] - 0.3)
+        konec = segment["konec"] + 0.3
+
+        if trajanje is not None:
+            konec = min(konec, trajanje)
+
+        if konec <= zacetek:
+            continue
+
+        # Ohrani naravne premore, krajše od 1,5 sekunde
+        if intervali and zacetek - intervali[-1][1] < 1.5:
+            intervali[-1][1] = max(intervali[-1][1], konec)
+        else:
+            intervali.append([zacetek, konec])
+
+    return intervali
+
+
 def odstrani_tisino(pot_videa, izhodna_pot):
 
     segmenti = prepoznaj_govor(pot_videa)
@@ -12,18 +37,7 @@ def odstrani_tisino(pot_videa, izhodna_pot):
         print("Govor ni bil zaznan.")
         return
 
-    intervali = []
-
-    for segment in segmenti:
-
-        zacetek = max(0, segment["zacetek"] - 0.3)
-        konec = segment["konec"] + 0.3
-
-        # Ohrani naravne premore, krajše od 1,5 sekunde
-        if intervali and zacetek - intervali[-1][1] < 1.5:
-            intervali[-1][1] = max(intervali[-1][1], konec)
-        else:
-            intervali.append([zacetek, konec])
+    intervali = izracunaj_intervale(segmenti)
 
     filtri = []
 
