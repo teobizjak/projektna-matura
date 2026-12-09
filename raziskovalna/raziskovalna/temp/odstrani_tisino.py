@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 from prepoznava_govora import prepoznaj_govor
@@ -54,7 +55,7 @@ def odstrani_tisino(pot_videa, izhodna_pot):
         "-map", "[v]",
         "-map", "[a]",
         "-c:v", "libx264",
-        "-preset", "fast",
+        "-preset", os.environ.get("FFMPEG_PRESET", "fast"),
         "-crf", "18",
         "-c:a", "aac",
         "-b:a", "192k",

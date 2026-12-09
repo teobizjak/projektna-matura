@@ -1,9 +1,11 @@
+import os
 from faster_whisper import WhisperModel
 
 # Nalaganje AI modela
 model = WhisperModel(
-    "large-v3-turbo",
+    os.environ.get("WHISPER_MODEL", "large-v3-turbo"),
     device="cpu",
+    cpu_threads=int(os.environ.get("WHISPER_THREADS", "0")),
     compute_type="int8"
 )
 

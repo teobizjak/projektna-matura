@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def dodaj_podnapise(pot_videa, pot_podnapisov, izhodna_pot):
         "BackColour=&H80000000,"
         "BorderStyle=1,"
         "Outline=1.5,"
-        "Shadow=0.5"
+        "Shadow=0.5,"
         "Alignment=2,"
         "MarginV=25"
     )
@@ -28,7 +29,7 @@ def dodaj_podnapise(pot_videa, pot_podnapisov, izhodna_pot):
         "-vf",
         f"subtitles='{pot_podnapisov.name}':force_style='{stil}'",
         "-c:v", "libx264",
-        "-preset", "fast",
+        "-preset", os.environ.get("FFMPEG_PRESET", "fast"),
         "-crf", "18",
         "-c:a", "copy",
         str(izhodna_pot)

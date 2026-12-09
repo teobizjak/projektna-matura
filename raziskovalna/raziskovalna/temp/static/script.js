@@ -168,9 +168,9 @@ async function startCamera() {
 
             video: {
 
-                width: { ideal: 1920 },
+                width: { ideal: 1280 },
 
-                height: { ideal: 1080 },
+                height: { ideal: 720 },
 
                 frameRate: { ideal: 30 },
 
@@ -289,7 +289,7 @@ function startRecording() {
 
         const options = {
 
-            videoBitsPerSecond: 8000000,
+            videoBitsPerSecond: 2500000,
 
             audioBitsPerSecond: 192000
 
@@ -654,15 +654,17 @@ async function zacniMontazo() {
 
         });
 
-        const result = await response.json();
+        const zacetek = await response.json();
 
-        if (!response.ok || !result.success) {
+        if (!response.ok || !zacetek.success) {
 
             throw new Error(
-                result.error || "Montaža videa ni uspela."
+                zacetek.error || "Montaža videa ni uspela."
             );
 
         }
+
+        const result = await pocakajNaMontazo();
 
         if (!result.download_url) {
 
@@ -724,6 +726,61 @@ async function zacniMontazo() {
     finally {
 
         isProcessing = false;
+
+    }
+
+}
+
+
+// Preverjanje stanja montaže
+
+async function pocakajNaMontazo() {
+
+    let napake = 0;
+
+    while (true) {
+
+        await new Promise(resolve => setTimeout(resolve, 5000));
+
+        let response;
+        let result;
+
+        try {
+
+            response = await fetch("/stanje/" + sessionId);
+
+            result = await response.json();
+
+            napake = 0;
+
+        }
+
+        catch (error) {
+
+            // Kratka prekinitev povezave ne sme prekiniti čakanja
+            if (++napake >= 24) {
+
+                throw new Error("Povezava s strežnikom je prekinjena.");
+
+            }
+
+            continue;
+
+        }
+
+        if (!response.ok || result.stanje === "napaka") {
+
+            throw new Error(
+                result.error || "Montaža videa ni uspela."
+            );
+
+        }
+
+        if (result.stanje === "koncano") {
+
+            return result;
+
+        }
 
     }
 

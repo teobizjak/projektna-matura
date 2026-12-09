@@ -1,0 +1,5 @@
+Flask
+Flask-SQLAlchemy
+gunicorn
+moviepy>=2,<3
+faster-whisper

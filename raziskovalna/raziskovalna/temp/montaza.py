@@ -1,3 +1,5 @@
+import os
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from moviepy import VideoFileClip, concatenate_videoclips
@@ -65,7 +67,8 @@ def zdruzi_posnetke(poti_posnetkov, izhodna_pot):
                 str(zdruzen_video),
                 codec="libx264",
                 audio_codec="aac",
-                preset="fast",
+                temp_audiofile_path=str(mapa),
+                preset=os.environ.get("FFMPEG_PRESET", "fast"),
                 ffmpeg_params=["-crf", "18"]
             )
 
@@ -111,3 +114,7 @@ def zdruzi_posnetke(poti_posnetkov, izhodna_pot):
 
             for posnetek in posnetki:
                 posnetek.close()
+
+
+if __name__ == "__main__":
+    zdruzi_posnetke(sys.argv[2:], sys.argv[1])

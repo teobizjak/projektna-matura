@@ -1,22 +1,59 @@
 from flask import Flask, render_template, request, jsonify, send_from_directory, url_for
 from flask_sqlalchemy import SQLAlchemy
 from pathlib import Path
-from uuid import uuid4
-from montaza import zdruzi_posnetke
+from uuid import UUID, uuid4
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
 
 
 app = Flask(__name__)
 
+# Nastavitve streznika
+PODATKI = Path(
+    os.environ.get("DATA_DIR", Path(__file__).resolve().parent)
+).resolve()
+NAJVEC_PROSTORA = int(os.environ.get("MAX_DATA_MB", "1500")) * 1024 * 1024
+HRAMBA_UR = float(os.environ.get("RETENTION_HOURS", "24"))
+app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024
+
+vrsta = queue.Queue(maxsize=5)
+opravila = {}
+zaklep = threading.Lock()
+
+
+def veljaven_id(vrednost):
+    try:
+        return str(UUID(vrednost)) == vrednost
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def zasedenost():
+    return sum(
+        pot.stat().st_size
+        for mapa in (UPLOAD_FOLDER, OUTPUT_FOLDER)
+        for pot in mapa.glob("*")
+        if pot.is_file()
+    )
+
 # Mapa za originalne posnetke
-UPLOAD_FOLDER = Path(__file__).resolve().parent / "uploads"
+UPLOAD_FOLDER = PODATKI / "uploads"
 UPLOAD_FOLDER.mkdir(exist_ok=True)
 
 # Mapa za koncne obdelane videoposnetke
-OUTPUT_FOLDER = Path(__file__).resolve().parent / "outputs"
+OUTPUT_FOLDER = PODATKI / "outputs"
 OUTPUT_FOLDER.mkdir(exist_ok=True)
 
 # Podatkovna baza
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///spomini.db"
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    f"sqlite:///{(PODATKI / 'spomini.db').as_posix()}"
+    if "DATA_DIR" in os.environ
+    else "sqlite:///spomini.db"
+)
 
 db = SQLAlchemy(app)
 
@@ -46,6 +83,12 @@ def upload_video():
 
     if not session_id or not skupina or not vprasanje:
         return jsonify(error="Manjkajo podatki o posnetku."), 400
+
+    if not veljaven_id(session_id):
+        return jsonify(error="Neveljaven session ID."), 400
+
+    if zasedenost() + (request.content_length or 0) > NAJVEC_PROSTORA:
+        return jsonify(error="Na strežniku ni dovolj prostora."), 507
 
     if skupina not in [
         "stars",
@@ -106,6 +149,9 @@ def montaza_videa():
     if not session_id:
         return jsonify(error="Manjka session ID."), 400
 
+    if not veljaven_id(session_id):
+        return jsonify(error="Neveljaven session ID."), 400
+
     # Pridobivanje posnetkov iz podatkovne baze
     posnetki = Posnetek.query.filter_by(
         session_id=session_id
@@ -143,47 +189,121 @@ def montaza_videa():
                 error="Eden izmed videoposnetkov manjka."
             ), 404
 
-    # Ime koncnega videoposnetka
-    ime_videa = f"{uuid4().hex}.mp4"
+    # Dodajanje v cakalno vrsto (naenkrat se obdeluje en video)
+    with zaklep:
 
-    izhodna_pot = OUTPUT_FOLDER / ime_videa
+        opravilo = opravila.get(session_id)
 
-    try:
+        if opravilo and opravilo["stanje"] in ("caka", "obdelava"):
+            return jsonify(success=True, stanje=opravilo["stanje"]), 202
 
-        print("Zacenjam AI montazo videa...")
+        if vrsta.full():
+            return jsonify(
+                error="Strežnik je zaseden. Poskusi kasneje."
+            ), 503
 
-        # Odstranjevanje tisine, zdruzevanje
-        # in dodajanje podnapisov
-        zdruzi_posnetke(
+        opravila[session_id] = {"stanje": "caka", "cas": time.time()}
+
+        vrsta.put_nowait((
+            session_id,
             poti_posnetkov,
-            izhodna_pot
+            f"{uuid4().hex}.mp4"
+        ))
+
+    return jsonify(success=True, stanje="caka"), 202
+
+
+# Stanje montaze
+@app.route("/stanje/<session_id>")
+def stanje_montaze(session_id):
+
+    opravilo = opravila.get(session_id)
+
+    if opravilo is None:
+        return jsonify(error="Montaža ni bila najdena."), 404
+
+    if opravilo["stanje"] == "napaka":
+        return jsonify(
+            stanje="napaka",
+            error="Napaka pri montaži videoposnetka."
         )
 
-        # Preverjanje koncnega videa
-        if not izhodna_pot.is_file() or izhodna_pot.stat().st_size == 0:
-            raise RuntimeError("Koncni video ni bil ustvarjen.")
-
-        print("AI montaza je uspesno koncana!")
-
+    if opravilo["stanje"] == "koncano":
         return jsonify(
-            success=True,
-            filename=ime_videa,
+            stanje="koncano",
             download_url=url_for(
                 "prenesi_video",
-                filename=ime_videa
+                filename=opravilo["datoteka"]
             )
         )
 
-    except Exception:
+    return jsonify(stanje=opravilo["stanje"])
 
-        app.logger.exception("Napaka pri AI montazi")
 
-        # Odstranimo morebitno nedokoncano datoteko
-        izhodna_pot.unlink(missing_ok=True)
+# Obdelava v locenem procesu, da se pomnilnik po koncu sprosti
+def delavec():
 
-        return jsonify(
-            error="Napaka pri montaži videoposnetka."
-        ), 500
+    while True:
+
+        session_id, poti, ime = vrsta.get()
+        izhod = OUTPUT_FOLDER / ime
+        opravilo = opravila[session_id]
+        opravilo["stanje"] = "obdelava"
+
+        try:
+
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve().parent / "montaza.py"),
+                    str(izhod),
+                    *map(str, poti)
+                ],
+                check=True,
+                timeout=4 * 3600
+            )
+
+            if not izhod.is_file() or izhod.stat().st_size == 0:
+                raise RuntimeError("Koncni video ni bil ustvarjen.")
+
+            opravilo.update(datoteka=ime, cas=time.time())
+            opravilo["stanje"] = "koncano"
+
+        except Exception:
+
+            app.logger.exception("Napaka pri AI montazi")
+            izhod.unlink(missing_ok=True)
+            opravilo["stanje"] = "napaka"
+
+        finally:
+            vrsta.task_done()
+
+
+# Brisanje starih posnetkov in videov (privzeto po 24 urah)
+def cistilec():
+
+    while True:
+
+        try:
+
+            meja = time.time() - HRAMBA_UR * 3600
+
+            for mapa in (UPLOAD_FOLDER, OUTPUT_FOLDER):
+                for pot in mapa.glob("*"):
+                    if pot.is_file() and pot.stat().st_mtime < meja:
+                        pot.unlink(missing_ok=True)
+
+            for kljuc, opravilo in list(opravila.items()):
+                if (
+                    opravilo["stanje"] in ("koncano", "napaka")
+                    and opravilo["cas"] < meja
+                ):
+                    opravila.pop(kljuc, None)
+
+        except OSError:
+            app.logger.exception("Napaka pri brisanju starih datotek")
+
+        time.sleep(1800)
 
 
 # Prenos koncnega videoposnetka
@@ -203,6 +323,13 @@ with app.app_context():
     db.create_all()
 
 
+threading.Thread(target=delavec, daemon=True).start()
+
+# Stare datoteke brisemo samo na strezniku
+if "DATA_DIR" in os.environ:
+    threading.Thread(target=cistilec, daemon=True).start()
+
+
 # Zagon aplikacije
 if __name__ == "__main__":
-    app.run(debug=True, use_reloader=False)
+    app.run(debug=False, use_reloader=False)
