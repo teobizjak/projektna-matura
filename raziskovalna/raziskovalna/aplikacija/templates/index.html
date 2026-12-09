@@ -1,13 +1,25 @@
 <!DOCTYPE html>
+<html lang="sl">
 <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Trenutki za vedno</title>
 
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+
+    <!-- pisava Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 
-    <!qr koda>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- qr koda -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+            integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+            crossorigin="anonymous"
+            referrerpolicy="no-referrer"></script>
 </head>
 
 <body>
@@ -16,19 +28,19 @@
     <div class="background-circle circle-2"></div>
 
     <main class="app">
-        <!homescreem>
+        <!-- zacetni zaslon -->
         <section id="homeScreen" class="screen active">
 
-            <!video v ozadju, treba menjat ker je slaba kvaliteta:(>
+            <!-- video v ozadju, treba menjat ker je slaba kvaliteta :( -->
             <video class="home-video" autoplay muted loop playsinline>
-                <source src="{{ url_for('static', filename='happy-family.mp4') }}" type="video/mp4">)
+                <source src="{{ url_for('static', filename='happy-family.mp4') }}" type="video/mp4">
             </video>
 
             <div class="home-overlay"></div>
 
             <header class="home-header">
                 <div class="logo">
-                    <div class="logo-icon"><!neka slikica za logo!!!></div>
+                    <div class="logo-icon"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="24" height="24"></div>
                     <span>Trenutki za vedno</span>
                 </div>
 
@@ -61,7 +73,7 @@
                     </div>
                 </div>
 
-                <!tam ko so kartice>
+                <!-- kartice z osebami -->
                 <div class="people-section">
 
                     <div class="people-heading">
@@ -78,7 +90,8 @@
                         <button class="person-card card-stars" data-group="stars">
                         <div class="card-number">01</div>
 
-                        <img src="{{ url_for('static', filename='družina.png') }}"
+                        <img src="{{ url_for('static', filename='druzina.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Družina">
 
@@ -92,7 +105,8 @@
                         <button class="person-card card-sorojenec" data-group="sorojenec">
                         <div class="card-number">02</div>
 
-                        <img src="{{ url_for('static', filename='brat_sestra.png') }}"
+                        <img src="{{ url_for('static', filename='brat_sestra.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Brat in sestra">
 
@@ -106,7 +120,8 @@
                         <button class="person-card card-stari" data-group="stariStarsi">
                         <div class="card-number">03</div>
 
-                        <img src="{{ url_for('static', filename='stari_starši.png') }}"
+                        <img src="{{ url_for('static', filename='stari_starsi.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Stari starši">
 
@@ -120,7 +135,8 @@
                     <button class="person-card card-partner" data-group="partner">
                         <div class="card-number">04</div>
 
-                        <img src="{{ url_for('static', filename='partner.png') }}"
+                        <img src="{{ url_for('static', filename='partner.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Partner">
 
@@ -134,7 +150,8 @@
                     <button class="person-card card-prijatelj" data-group="prijatelj">
                         <div class="card-number">05</div>
 
-                        <img src="{{ url_for('static', filename='prijatelj.png') }}"
+                        <img src="{{ url_for('static', filename='prijatelj.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Prijatelji">
 
@@ -148,7 +165,8 @@
                     <button class="person-card card-drugo" data-group="drugo">
                         <div class="card-number">06</div>
 
-                        <img src="{{ url_for('static', filename='druga_oseba.png') }}"
+                        <img src="{{ url_for('static', filename='druga_oseba.webp') }}"
+                            width="400" height="400" loading="lazy"
                             class="person-image"
                             alt="Druga oseba">
 
@@ -173,7 +191,48 @@
 
 
         
-        <!za snemat>
+        <!-- soglasje pred snemanjem -->
+        <section id="consentScreen" class="screen">
+
+            <div class="consent-card">
+
+                <div class="logo">
+                    <div class="logo-icon"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="24" height="24"></div>
+                    <span>Trenutki za vedno</span>
+                </div>
+
+                <p class="step-label">PREDEN ZAČNEMO</p>
+
+                <h1>Zasebnost posnetkov</h1>
+
+                <ul class="consent-list">
+                    <li>Posnetki se pošljejo na naš strežnik, kjer jih obdela umetna inteligenca (odstrani tišino, doda podnapise in jih združi).</li>
+                    <li>Uporabimo jih samo za izdelavo tvojega spominskega videa.</li>
+                    <li>Vsi posnetki in končni video se samodejno izbrišejo po {{ hramba }}.</li>
+                    <li>Oseba, ki jo snemaš, se mora s snemanjem strinjati.</li>
+                </ul>
+
+                <label class="consent-check">
+                    <input type="checkbox" id="consentCheckbox">
+                    <span>Razumem in oseba, ki jo snemam, se strinja s snemanjem in obdelavo posnetkov.</span>
+                </label>
+
+                <div class="consent-buttons">
+                    <button id="consentBackButton" class="secondary-button" type="button">
+                        ← Nazaj
+                    </button>
+
+                    <button id="consentButton" class="primary-button" type="button" disabled>
+                        Vklopi kamero →
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- snemanje -->
         <section id="recordScreen" class="screen">
 
             <div class="top-bar">
@@ -183,7 +242,7 @@
                 </button>
 
                 <div class="logo small-logo">
-                    <div class="logo-icon"> <!neka slikica za logo!!!> </div>
+                    <div class="logo-icon"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="24" height="24"></div>
                     <span>Trenutki za vedno</span>
                 </div>
 
@@ -194,7 +253,7 @@
             </div>
 
 
-            <!progress bar ki bo pokazu na kolk vprašanj so že odgovoril>
+            <!-- napredek: na koliko vprasanj je ze odgovoril/a -->
             <div class="progress-wrapper">
 
                 <div class="progress-text">
@@ -209,7 +268,7 @@
             </div>
 
 
-            <!vprasanje>
+            <!-- vprasanje -->
             <div class="question-box">
 
                 <span class="question-label">
@@ -219,6 +278,39 @@
                 <h2 id="question">
                     Kdaj si bil/a prvič zares ponosen/ponosna name?
                 </h2>
+
+                <button id="editQuestionButton" class="link-button" type="button">
+                    ✎ Uredi vprašanje
+                </button>
+
+                <form id="editQuestionForm" class="edit-question hidden">
+
+                    <label for="editQuestionInput" class="question-label">
+                        TVOJE VPRAŠANJE
+                    </label>
+
+                    <textarea id="editQuestionInput"
+                              rows="2"
+                              maxlength="{{ najdaljse_vprasanje }}"
+                              required></textarea>
+
+                    <div class="edit-question-row">
+                        <span id="editQuestionCount" class="edit-question-count"></span>
+
+                        <div class="edit-question-buttons">
+                            <button id="resetQuestionButton" class="link-button" type="button">
+                                Privzeto vprašanje
+                            </button>
+                            <button id="cancelQuestionButton" class="link-button" type="button">
+                                Prekliči
+                            </button>
+                            <button class="small-button" type="submit">
+                                Shrani
+                            </button>
+                        </div>
+                    </div>
+
+                </form>
 
                 <p>
                     Vzemi si čas. Ni pravilnega ali napačnega odgovora.
@@ -230,7 +322,7 @@
 
             <div class="record-layout">
 
-                <!za kamero>
+                <!-- kamera -->
                 <div class="camera-card">
 
                     <video
@@ -274,7 +366,7 @@
                     </div>
 
                 </div>
-                <!navodila za snemanje-sam dodatek>
+                <!-- navodila za snemanje -->
                 <div class="controls-card">
 
                     <div>
@@ -349,7 +441,32 @@
             </div>
 
         </section>
-        <!zadnji koncni zaslon>
+        <!-- pregled odgovorov pred montazo -->
+        <section id="reviewScreen" class="screen">
+
+            <div class="review-card">
+
+                <p class="step-label">PREGLED</p>
+
+                <h1>Preglej svoje odgovore</h1>
+
+                <p class="review-intro">
+                    Preden ustvarimo video, si lahko ogledaš vseh pet odgovorov
+                    in katerega posnameš ponovno.
+                </p>
+
+                <ol id="reviewList" class="review-list"></ol>
+
+                <button id="createVideoButton" class="primary-button" type="button">
+                    Ustvari spominski video →
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- koncni zaslon -->
         <section id="finishScreen" class="screen">
 
             <div class="finish-card">
@@ -384,6 +501,8 @@
                         <p>
                             Umetna inteligenca ureja tvoje posnetke.
                         </p>
+
+                        <p class="processing-stage" aria-live="polite"></p>
                     </div>
 
                 </div>
@@ -426,6 +545,12 @@
                                 ↓ Prenesi video
                             </button>
 
+                            <p class="privacy-note">
+                                Povezava in QR koda prenehata delovati po {{ hramba }},
+                                ko se video samodejno izbriše. Kdor ima povezavo, lahko video prenese,
+                                zato jo deli samo z ljudmi, ki jim zaupaš.
+                            </p>
+
                         </div>
 
 
@@ -439,11 +564,18 @@
 
                 </div>
 
+                <button id="newVideoButton" class="secondary-button new-video-button hidden" type="button">
+                    Posnemi nov spominski video
+                </button>
+
             </div>
 
         </section>
 
     </main>
+
+    <!-- privzeta vprasanja s streznika -->
+    <script id="privzetaVprasanja" type="application/json">{{ vprasanja|tojson }}</script>
 
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 

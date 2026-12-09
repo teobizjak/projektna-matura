@@ -1,64 +1,26 @@
-// Za vsako skupino svoja vprašanja
+// Za vsako skupino svoja vprašanja (privzeta vprašanja pošlje strežnik)
 
-const questions = {
+const questions = JSON.parse(
+    document.getElementById("privzetaVprasanja").textContent
+);
 
-    stars: [
-        "Kdaj si bil/a prvič zares ponosen/ponosna name?",
-        "Kateri moj spomin iz otroštva ti je najbolj ostal v spominu?",
-        "Kaj je nekaj, česar mi mogoče še nikoli nisi povedal/a?",
-        "Kaj bi mi svetoval/a za prihodnost?",
-        "Kaj bi želel/a, da si vedno zapomnim o tebi in najinem odnosu?"
-    ],
-
-    sorojenec: [
-        "Kateri najin skupni spomin ti je najljubši?",
-        "Kaj sva kot otroka najraje počela skupaj?",
-        "Kateri moj trenutek te je najbolj nasmejal?",
-        "Kaj najbolj ceniš pri najinem odnosu?",
-        "Kaj bi želel/a, da nikoli ne pozabim?"
-    ],
-
-    stariStarsi: [
-        "Katerega trenutka z mano se najraje spominjaš?",
-        "Kako je izgledalo tvoje otroštvo?",
-        "Kaj je najpomembnejša stvar, ki si se je naučil/a v življenju?",
-        "Kaj bi mi svetoval/a za prihodnost?",
-        "Kaj bi želel/a, da o tebi vedo tudi prihodnje generacije?"
-    ],
-
-    partner: [
-        "Kaj si si mislil/a, ko sva se prvič spoznala?",
-        "Kateri najin skupni trenutek ti je najljubši?",
-        "Kaj pri meni najbolj ceniš?",
-        "Kje naju vidiš čez nekaj let?",
-        "Kaj bi želel/a, da se vedno spominjam o najinem odnosu?"
-    ],
-
-    prijatelj: [
-        "Kako se spominjaš najinega prvega srečanja?",
-        "Katera skupna dogodivščina ti je najbolj ostala v spominu?",
-        "Kateri trenutek z mano te je najbolj nasmejal?",
-        "Kaj najbolj ceniš pri najinem prijateljstvu?",
-        "Kaj bi mi želel/a povedati za prihodnost?"
-    ],
-
-    drugo: [
-        "Katerega skupnega trenutka se najraje spominjaš?",
-        "Kaj pri meni najbolj ceniš?",
-        "Kateri dogodek z mano ti je najbolj ostal v spominu?",
-        "Kaj bi mi svetoval/a za prihodnost?",
-        "Kaj bi želel/a, da si vedno zapomnim?"
-    ]
-};
+// Ključ za shranjevanje seje v brskalniku
+const KLJUC_SEJE = "trenutkiZaVedno";
 
 
 // HTML elementi
 
 const homeScreen = document.getElementById("homeScreen");
+const consentScreen = document.getElementById("consentScreen");
 const recordScreen = document.getElementById("recordScreen");
+const reviewScreen = document.getElementById("reviewScreen");
 const finishScreen = document.getElementById("finishScreen");
 
 const personCards = document.querySelectorAll(".person-card");
+
+const consentCheckbox = document.getElementById("consentCheckbox");
+const consentButton = document.getElementById("consentButton");
+const consentBackButton = document.getElementById("consentBackButton");
 
 const camera = document.getElementById("camera");
 const cameraPlaceholder = document.getElementById("cameraPlaceholder");
@@ -66,6 +28,13 @@ const cameraPlaceholder = document.getElementById("cameraPlaceholder");
 const question = document.getElementById("question");
 const currentNumber = document.getElementById("currentNumber");
 const questionIndex = document.getElementById("questionIndex");
+
+const editQuestionButton = document.getElementById("editQuestionButton");
+const editQuestionForm = document.getElementById("editQuestionForm");
+const editQuestionInput = document.getElementById("editQuestionInput");
+const editQuestionCount = document.getElementById("editQuestionCount");
+const cancelQuestionButton = document.getElementById("cancelQuestionButton");
+const resetQuestionButton = document.getElementById("resetQuestionButton");
 
 const timerElement = document.getElementById("timer");
 
@@ -85,19 +54,26 @@ const statusText = document.getElementById("statusText");
 
 const backButton = document.getElementById("backButton");
 
+const reviewList = document.getElementById("reviewList");
+const createVideoButton = document.getElementById("createVideoButton");
+
 const processingBox = document.getElementById("processingBox");
 const downloadArea = document.getElementById("downloadArea");
 const downloadButton = document.getElementById("downloadButton");
+const newVideoButton = document.getElementById("newVideoButton");
 
 
 // Spremenljivke
 
 let selectedGroup = null;
+let sessionQuestions = [];
 let currentQuestion = 0;
 let stream = null;
 let mediaRecorder = null;
 let recordedChunks = [];
 let recordedVideos = [];
+let pendingVideo = null;
+let reviewMode = false;
 let timerInterval = null;
 let remainingTime = 90;
 let isRecording = false;
@@ -105,22 +81,86 @@ let isUploading = false;
 let isProcessing = false;
 let sessionId = crypto.randomUUID();
 let finalVideoURL = null;
+let videoURLs = [];
 
 const originalProcessingHTML = processingBox.innerHTML;
+
+
+// Shranjevanje seje, da se lahko uporabnik vrne na stran
+
+function shraniSejo() {
+
+    try {
+
+        localStorage.setItem(KLJUC_SEJE, JSON.stringify({
+
+            sessionId: sessionId,
+
+            skupina: selectedGroup,
+
+            vprasanja: sessionQuestions
+
+        }));
+
+    }
+
+    catch (error) {
+
+        console.warn("Seje ni bilo mogoče shraniti:", error);
+
+    }
+
+}
+
+
+function preberiSejo() {
+
+    try {
+
+        return JSON.parse(localStorage.getItem(KLJUC_SEJE));
+
+    }
+
+    catch (error) {
+
+        return null;
+
+    }
+
+}
+
+
+function pozabiSejo() {
+
+    try {
+
+        localStorage.removeItem(KLJUC_SEJE);
+
+    }
+
+    catch (error) {
+
+        console.warn(error);
+
+    }
+
+}
 
 
 // Izbira skupine oseb
 
 personCards.forEach(card => {
 
-    card.addEventListener("click", async () => {
+    card.addEventListener("click", () => {
 
         selectedGroup = card.dataset.group;
+        sessionQuestions = [...questions[selectedGroup]];
         currentQuestion = 0;
+        reviewMode = false;
 
         sessionId = crypto.randomUUID();
 
-        recordedVideos = [];
+        pocistiPosnetke();
         finalVideoURL = null;
 
         processingBox.innerHTML = originalProcessingHTML;
@@ -128,13 +168,50 @@ personCards.forEach(card => {
         processingBox.classList.remove("hidden");
         downloadArea.classList.add("hidden");
 
-        changeScreen(recordScreen);
+        // Pred snemanjem je potrebno soglasje
+        consentCheckbox.checked = false;
+        consentButton.disabled = true;
 
-        showQuestion();
+        changeScreen(consentScreen);
 
-        await startCamera();
+        consentCheckbox.focus();
 
     });
+
+});
+
+
+// Soglasje
+
+consentCheckbox.addEventListener("change", () => {
+
+    consentButton.disabled = !consentCheckbox.checked;
+
+});
+
+
+consentButton.addEventListener("click", async () => {
+
+    if (!consentCheckbox.checked) {
+
+        return;
+
+    }
+
+    changeScreen(recordScreen);
+
+    showQuestion();
+
+    await startCamera();
+
+});
+
+
+consentBackButton.addEventListener("click", () => {
+
+    selectedGroup = null;
+
+    changeScreen(homeScreen);
 
 });
 
@@ -159,6 +236,14 @@ function changeScreen(screen) {
 // Zagon kamere in mikrofona
 
 async function startCamera() {
+
+    if (stream) {
+
+        camera.srcObject = stream;
+
+        return;
+
+    }
 
     try {
 
@@ -220,8 +305,7 @@ async function startCamera() {
 
 function showQuestion() {
 
-    question.textContent =
-        questions[selectedGroup][currentQuestion];
+    question.textContent = sessionQuestions[currentQuestion];
 
     const number = currentQuestion + 1;
 
@@ -235,9 +319,15 @@ function showQuestion() {
 
     progressText.textContent = progress + " %";
 
-    if (number === 5) {
+    if (reviewMode) {
 
-        nextButton.textContent = "Ustvari spominski video →";
+        nextButton.textContent = "Shrani in nazaj na pregled →";
+
+    }
+
+    else if (number === 5) {
+
+        nextButton.textContent = "Na pregled odgovorov →";
 
     }
 
@@ -247,9 +337,121 @@ function showQuestion() {
 
     }
 
+    backButton.textContent = reviewMode ? "← Pregled" : "← Nazaj";
+
+    pendingVideo = null;
+
+    zapriUrejanje();
+
     resetRecordingUI();
 
 }
+
+
+// Urejanje vprašanja
+
+function zapriUrejanje() {
+
+    editQuestionForm.classList.add("hidden");
+
+    question.classList.remove("hidden");
+
+    editQuestionButton.classList.toggle("hidden", isRecording);
+
+}
+
+
+function posodobiStevec() {
+
+    editQuestionCount.textContent =
+        editQuestionInput.value.length + " / " + editQuestionInput.maxLength;
+
+}
+
+
+editQuestionButton.addEventListener("click", () => {
+
+    if (isRecording) {
+
+        return;
+
+    }
+
+    editQuestionInput.value = sessionQuestions[currentQuestion];
+
+    posodobiStevec();
+
+    question.classList.add("hidden");
+
+    editQuestionButton.classList.add("hidden");
+
+    editQuestionForm.classList.remove("hidden");
+
+    editQuestionInput.focus();
+
+});
+
+
+editQuestionInput.addEventListener("input", posodobiStevec);
+
+
+editQuestionInput.addEventListener("keydown", event => {
+
+    // Enter shrani, Shift + Enter ni potreben pri kratkem vprašanju
+    if (event.key === "Enter") {
+
+        event.preventDefault();
+
+        editQuestionForm.requestSubmit();
+
+    }
+
+});
+
+
+editQuestionForm.addEventListener("submit", event => {
+
+    event.preventDefault();
+
+    const besedilo = editQuestionInput.value.replace(/\s+/g, " ").trim();
+
+    if (!besedilo) {
+
+        alert("Vprašanje ne sme biti prazno.");
+
+        return;
+
+    }
+
+    sessionQuestions[currentQuestion] = besedilo;
+
+    question.textContent = besedilo;
+
+    zapriUrejanje();
+
+    editQuestionButton.focus();
+
+});
+
+
+cancelQuestionButton.addEventListener("click", () => {
+
+    zapriUrejanje();
+
+    editQuestionButton.focus();
+
+});
+
+
+resetQuestionButton.addEventListener("click", () => {
+
+    editQuestionInput.value = questions[selectedGroup][currentQuestion];
+
+    posodobiStevec();
+
+    editQuestionInput.focus();
+
+});
 
 
 // Gumb za začetek in konec snemanja
@@ -330,6 +532,8 @@ function startRecording() {
         mediaRecorder.start();
 
         isRecording = true;
+
+        zapriUrejanje();
 
         recordingBadge.classList.remove("hidden");
 
@@ -427,7 +631,7 @@ function stopRecording() {
 
 function recordingFinished() {
 
-    const videoBlob = new Blob(
+    pendingVideo = new Blob(
 
         recordedChunks,
 
@@ -439,8 +643,6 @@ function recordingFinished() {
 
     );
 
-    recordedVideos[currentQuestion] = videoBlob;
-
     statusTitle.textContent = "Odgovor je posnet";
 
     statusText.textContent =
@@ -451,6 +653,8 @@ function recordingFinished() {
     retryButton.classList.remove("hidden");
 
     nextButton.classList.remove("hidden");
+
+    editQuestionButton.classList.remove("hidden");
 
     recordButton.disabled = false;
 
@@ -469,7 +673,7 @@ retryButton.addEventListener("click", () => {
 
     }
 
-    recordedVideos[currentQuestion] = null;
+    pendingVideo = null;
 
     resetRecordingUI();
 
@@ -486,7 +690,7 @@ nextButton.addEventListener("click", async () => {
 
     }
 
-    const videoBlob = recordedVideos[currentQuestion];
+    const videoBlob = pendingVideo;
 
     if (!videoBlob || videoBlob.size === 0) {
 
@@ -522,17 +726,21 @@ nextButton.addEventListener("click", async () => {
 
         }
 
-        currentQuestion++;
+        recordedVideos[currentQuestion] = videoBlob;
 
-        if (currentQuestion < 5) {
+        pendingVideo = null;
 
-            showQuestion();
+        if (reviewMode || currentQuestion >= 4) {
+
+            showReview();
 
         }
 
         else {
 
-            await finishRecording();
+            currentQuestion++;
+
+            showQuestion();
 
         }
 
@@ -571,6 +779,8 @@ function resetRecordingUI() {
 
     nextButton.classList.add("hidden");
 
+    editQuestionButton.classList.remove("hidden");
+
     recordButton.disabled = false;
 
     recordButtonText.textContent = "Začni snemanje";
@@ -583,11 +793,125 @@ function resetRecordingUI() {
 }
 
 
+// Pregled vseh petih odgovorov pred montažo
+
+function pocistiPosnetke() {
+
+    videoURLs.forEach(url => URL.revokeObjectURL(url));
+
+    videoURLs = [];
+
+    recordedVideos = [];
+
+    pendingVideo = null;
+
+}
+
+
+function showReview() {
+
+    reviewMode = false;
+
+    reviewList.innerHTML = "";
+
+    videoURLs.forEach(url => URL.revokeObjectURL(url));
+
+    videoURLs = [];
+
+    sessionQuestions.forEach((besedilo, i) => {
+
+        const item = document.createElement("li");
+        item.className = "review-item";
+
+        const video = document.createElement("video");
+        video.className = "review-video";
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+
+        if (recordedVideos[i]) {
+
+            const url = URL.createObjectURL(recordedVideos[i]);
+
+            videoURLs.push(url);
+
+            // #t=0.1 prikaže prvo sličico namesto črnega zaslona
+            video.src = url + "#t=0.1";
+
+        }
+
+        const info = document.createElement("div");
+        info.className = "review-info";
+
+        const label = document.createElement("span");
+        label.className = "question-label";
+        label.textContent = "VPRAŠANJE " + (i + 1);
+
+        const text = document.createElement("p");
+        text.textContent = besedilo;
+
+        const again = document.createElement("button");
+        again.type = "button";
+        again.className = "secondary-button review-again";
+        again.textContent = "↻ Posnemi ponovno";
+        again.setAttribute(
+            "aria-label",
+            "Posnemi ponovno odgovor na vprašanje " + (i + 1)
+        );
+
+        again.addEventListener("click", () => {
+
+            reviewMode = true;
+
+            currentQuestion = i;
+
+            changeScreen(recordScreen);
+
+            showQuestion();
+
+            startCamera();
+
+        });
+
+        info.append(label, text, again);
+
+        item.append(video, info);
+
+        reviewList.appendChild(item);
+
+    });
+
+    changeScreen(reviewScreen);
+
+    createVideoButton.focus();
+
+}
+
+
+createVideoButton.addEventListener("click", async () => {
+
+    if (isProcessing) {
+
+        return;
+
+    }
+
+    // Ustavimo predvajanje vseh posnetkov
+    reviewList.querySelectorAll("video")
+        .forEach(video => video.pause());
+
+    await finishRecording();
+
+});
+
+
 // Zaključek vseh petih vprašanj
 
 async function finishRecording() {
 
     stopCamera();
+
+    shraniSejo();
 
     changeScreen(finishScreen);
 
@@ -614,25 +938,7 @@ async function zacniMontazo() {
 
     downloadArea.classList.add("hidden");
 
-    processingBox.innerHTML = `
-        <div class="loader"></div>
-
-        <div>
-
-            <strong>Ustvarjamo tvoj video...</strong>
-
-            <p>
-                Umetna inteligenca odstranjuje nepotrebne
-                tišine, združuje posnetke in ustvarja podnapise.
-            </p>
-
-            <p>
-                Obdelava lahko traja nekaj časa.
-                Ne zapiraj spletne strani.
-            </p>
-
-        </div>
-    `;
+    prikaziObdelavo();
 
     try {
 
@@ -648,7 +954,9 @@ async function zacniMontazo() {
 
             body: JSON.stringify({
 
-                session_id: sessionId
+                session_id: sessionId,
+
+                vprasanja: sessionQuestions
 
             })
 
@@ -664,62 +972,13 @@ async function zacniMontazo() {
 
         }
 
-        const result = await pocakajNaMontazo();
-
-        if (!result.download_url) {
-
-            throw new Error(
-                "Strežnik ni vrnil povezave do videoposnetka."
-            );
-
-        }
-
-        console.log("AI montaža končana:", result);
-
-        finalVideoURL = new URL(
-
-            result.download_url,
-
-            window.location.origin
-
-        ).href;
-
-        videoFinished(finalVideoURL);
+        await pocakajInPrikazi();
 
     }
 
     catch (error) {
 
-        console.error("Napaka pri AI montaži:", error);
-
-        processingBox.innerHTML = `
-            <div>
-
-                <strong>Pri montaži je prišlo do napake.</strong>
-
-                <p>
-                    Tvoji originalni posnetki so še vedno shranjeni.
-                </p>
-
-                <p id="montazaError"></p>
-
-                <button
-                    id="retryProcessingButton"
-                    class="primary-button">
-
-                    Poskusi ponovno
-
-                </button>
-
-            </div>
-        `;
-
-        document.getElementById("montazaError")
-            .textContent = error.message;
-
-        document
-            .getElementById("retryProcessingButton")
-            .addEventListener("click", zacniMontazo);
+        prikaziNapako(error);
 
     }
 
@@ -732,6 +991,106 @@ async function zacniMontazo() {
 }
 
 
+// Okno z obdelavo
+
+function prikaziObdelavo() {
+
+    newVideoButton.classList.add("hidden");
+
+    processingBox.innerHTML = `
+        <div class="loader"></div>
+
+        <div>
+
+            <strong>Ustvarjamo tvoj video...</strong>
+
+            <p>
+                Umetna inteligenca odstranjuje nepotrebne
+                tišine, združuje posnetke in ustvarja podnapise.
+            </p>
+
+            <p class="processing-stage" aria-live="polite">
+                Pošiljam zahtevo ...
+            </p>
+
+            <p>
+                Obdelava lahko traja nekaj časa. Stran lahko zapreš
+                in se vrneš kasneje v tem brskalniku.
+            </p>
+
+        </div>
+    `;
+
+}
+
+
+async function pocakajInPrikazi() {
+
+    const result = await pocakajNaMontazo();
+
+    if (!result.download_url) {
+
+        throw new Error(
+            "Strežnik ni vrnil povezave do videoposnetka."
+        );
+
+    }
+
+    console.log("AI montaža končana:", result);
+
+    finalVideoURL = new URL(
+
+        result.download_url,
+
+        window.location.origin
+
+    ).href;
+
+    videoFinished(finalVideoURL);
+
+}
+
+
+function prikaziNapako(error) {
+
+    console.error("Napaka pri AI montaži:", error);
+
+    processingBox.classList.remove("hidden");
+
+    newVideoButton.classList.remove("hidden");
+
+    processingBox.innerHTML = `
+        <div>
+
+            <strong>Pri montaži je prišlo do napake.</strong>
+
+            <p>
+                Tvoji originalni posnetki so še vedno shranjeni.
+            </p>
+
+            <p id="montazaError"></p>
+
+            <button
+                id="retryProcessingButton"
+                class="primary-button">
+
+                Poskusi ponovno
+
+            </button>
+
+        </div>
+    `;
+
+    document.getElementById("montazaError")
+        .textContent = error.message;
+
+    document
+        .getElementById("retryProcessingButton")
+        .addEventListener("click", zacniMontazo);
+
+}
+
+
 // Preverjanje stanja montaže
 
 async function pocakajNaMontazo() {
@@ -739,8 +1098,6 @@ async function pocakajNaMontazo() {
     let napake = 0;
 
     while (true) {
-
-        await new Promise(resolve => setTimeout(resolve, 5000));
 
         let response;
         let result;
@@ -764,6 +1121,8 @@ async function pocakajNaMontazo() {
 
             }
 
+            await new Promise(resolve => setTimeout(resolve, 5000));
+
             continue;
 
         }
@@ -781,6 +1140,16 @@ async function pocakajNaMontazo() {
             return result;
 
         }
+
+        const stopnja = processingBox.querySelector(".processing-stage");
+
+        if (stopnja && result.stopnja) {
+
+            stopnja.textContent = result.stopnja;
+
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 3000));
 
     }
 
@@ -827,6 +1196,8 @@ function videoFinished(videoURL) {
     processingBox.classList.add("hidden");
 
     downloadArea.classList.remove("hidden");
+
+    newVideoButton.classList.remove("hidden");
 
     finalVideoURL = videoURL;
 
@@ -901,11 +1272,55 @@ downloadButton.addEventListener("click", () => {
 });
 
 
+// Nov video: pozabimo prejšnjo sejo
+
+newVideoButton.addEventListener("click", () => {
+
+    pozabiSejo();
+
+    pocistiPosnetke();
+
+    selectedGroup = null;
+
+    currentQuestion = 0;
+
+    finalVideoURL = null;
+
+    sessionId = crypto.randomUUID();
+
+    changeScreen(homeScreen);
+
+});
+
+
 // Gumb nazaj
 
 backButton.addEventListener("click", () => {
 
     if (isUploading || isProcessing) {
+
+        return;
+
+    }
+
+    // Med popravljanjem odgovora se vrnemo na pregled
+    if (reviewMode) {
+
+        if (isRecording) {
+
+            mediaRecorder.onstop = null;
+
+            mediaRecorder.stop();
+
+            isRecording = false;
+
+        }
+
+        pendingVideo = null;
+
+        resetRecordingUI();
+
+        showReview();
 
         return;
 
@@ -921,7 +1336,7 @@ backButton.addEventListener("click", () => {
 
         stopCamera();
 
-        recordedVideos = [];
+        pocistiPosnetke();
 
         selectedGroup = null;
 
@@ -1003,3 +1418,106 @@ async function uploadVideo(videoBlob) {
     }
 
 }
+
+
+// Ob nalaganju strani nadaljujemo prejšnjo montažo
+
+async function nadaljujSejo() {
+
+    const seja = preberiSejo();
+
+    if (!seja || !seja.sessionId) {
+
+        return;
+
+    }
+
+    let response;
+    let result;
+
+    try {
+
+        response = await fetch("/stanje/" + encodeURIComponent(seja.sessionId));
+
+        result = await response.json();
+
+    }
+
+    catch (error) {
+
+        // Strežnik trenutno ni dosegljiv, sejo obdržimo
+        console.warn("Stanja montaže ni bilo mogoče preveriti:", error);
+
+        return;
+
+    }
+
+    if (!response.ok) {
+
+        // Montaže ni več (npr. izbrisana po 24 urah)
+        pozabiSejo();
+
+        return;
+
+    }
+
+    sessionId = seja.sessionId;
+
+    selectedGroup = seja.skupina;
+
+    sessionQuestions = Array.isArray(seja.vprasanja)
+        ? seja.vprasanja
+        : [...(questions[selectedGroup] || [])];
+
+    changeScreen(finishScreen);
+
+    if (result.stanje === "koncano") {
+
+        finalVideoURL = new URL(
+
+            result.download_url,
+
+            window.location.origin
+
+        ).href;
+
+        videoFinished(finalVideoURL);
+
+        return;
+
+    }
+
+    if (result.stanje === "napaka") {
+
+        prikaziNapako(new Error(result.error || "Montaža videa ni uspela."));
+
+        return;
+
+    }
+
+    isProcessing = true;
+
+    prikaziObdelavo();
+
+    try {
+
+        await pocakajInPrikazi();
+
+    }
+
+    catch (error) {
+
+        prikaziNapako(error);
+
+    }
+
+    finally {
+
+        isProcessing = false;
+
+    }
+
+}
+
+
+nadaljujSejo();
