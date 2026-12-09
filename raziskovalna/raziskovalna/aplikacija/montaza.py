@@ -1,4 +1,5 @@
 import argparse
+import gc
 import json
 import math
 import os
@@ -400,7 +401,7 @@ def zdruzi_posnetke(poti_posnetkov, izhodna_pot, opis=None, pot_stanja=None):
     # 2. AI prepoznava govora (za vsak posnetek samo enkrat)
     stanje.zapisi("Nalagam model za prepoznavo govora")
 
-    from prepoznava_govora import prepoznaj_govor
+    import prepoznava_govora
 
     vsi_segmenti = []
 
@@ -415,7 +416,11 @@ def zdruzi_posnetke(poti_posnetkov, izhodna_pot, opis=None, pot_stanja=None):
             vsi_segmenti.append([])
             continue
 
-        vsi_segmenti.append(prepoznaj_govor(pot))
+        vsi_segmenti.append(prepoznava_govora.prepoznaj_govor(pot))
+
+    # AI model ni vec potreben: sprostimo pomnilnik pred zapisom videa
+    prepoznava_govora.model = None
+    gc.collect()
 
     stanje.zapisi("Sestavljam video", 0)
 
