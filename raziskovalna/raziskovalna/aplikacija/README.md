@@ -64,11 +64,15 @@ obdelujejo v eni vrsti znotraj tega procesa. Zaženemo ga iz mape aplikacije:
 gunicorn -w 1 --threads 4 -b 0.0.0.0:8000 app:app
 ```
 
-Primer za Docker (slika mora imeti `ffmpeg` in `fonts-liberation`; pisava se
-uporablja za kartice z vprašanji in podnapise):
+V mapi je `Dockerfile` (Python 3.11, ffmpeg, `fonts-liberation`, gunicorn).
+Podatki in prenesen AI model so v volumnu `/data`, zato ostanejo tudi po ponovni gradnji:
 
 ```bash
-docker run -d --name trenutki --cpus 0.7 --memory 2.5g -p 8000:8000 -v trenutki-podatki:/data -e DATA_DIR=/data -e WHISPER_THREADS=1 -w /app trenutki gunicorn -w 1 --threads 4 -b 0.0.0.0:8000 app:app
+docker build -t trenutki .
+```
+
+```bash
+docker run -d --name trenutki --restart unless-stopped --cpus 0.7 --memory 2.5g -p 8000:8000 -v trenutki-podatki:/data -e WHISPER_THREADS=1 trenutki
 ```
 
 Opravila montaže so shranjena v SQLite (`spomini.db`), zato ponovni zagon
